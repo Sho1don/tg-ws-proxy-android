@@ -145,6 +145,58 @@ class MsgSplitter(private val proto: Int) {
     }
 }
 
+data class WsBridgeResult(
+    val downBytes: Long,
+    val closeReason: String,
+    val elapsed: Double,
+)
+
+internal object DirectRouteHealth {
+    private const val SHORT_BYTES = 64L
+    private const val SHORT_SECONDS = 0.5
+    private const val FAILURE_THRESHOLD = 2
+    private const val FAILURE_WINDOW_MS = 5_000L
+    private const val COOLDOWN_MS = 60_000L
+
+    private val lock = Any()
+    private var failures = 0
+    private var windowStart = 0L
+    private var openUntil = 0L
+
+    private fun now() = System.nanoTime() / 1_000_000
+
+    fun allow(): Boolean = synchronized(lock) { now() >= openUntil }
+
+    fun report(result: WsBridgeResult) {
+        synchronized(lock) {
+            val now = now()
+            val shortFailure = result.downBytes in 1..SHORT_BYTES &&
+                result.elapsed < SHORT_SECONDS
+            if (shortFailure) {
+                if (failures == 0 || now - windowStart > FAILURE_WINDOW_MS) {
+                    failures = 0
+                    windowStart = now
+                }
+                failures += 1
+                if (failures >= FAILURE_THRESHOLD) {
+                    openUntil = now + COOLDOWN_MS
+                    failures = 0
+                }
+            } else if (result.downBytes > SHORT_BYTES) {
+                failures = 0
+            }
+        }
+    }
+
+    fun reset() {
+        synchronized(lock) {
+            failures = 0
+            windowStart = 0L
+            openUntil = 0L
+        }
+    }
+}
+
 private object TcpBackoff {
     private val lock = Any()
     private val failures = HashMap<Pair<String, Int>, Int>()
@@ -456,7 +508,7 @@ suspend fun bridgeWsReencrypt(
     dc: Int? = null,
     isMedia: Boolean = false,
     splitter: MsgSplitter? = null,
-) {
+): WsBridgeResult {
     val dcTag = if (dc != null) "DC$dc${if (isMedia) "m" else ""}" else "DC?"
     val upBytes = AtomicLong()
     val downBytes = AtomicLong()
@@ -548,6 +600,7 @@ suspend fun bridgeWsReencrypt(
             "^${Constants.humanBytes(upBytes.get())} (${upPackets.get()} pkts) " +
             "v${Constants.humanBytes(downBytes.get())} (${downPackets.get()} pkts) in ${"%.1f".format(java.util.Locale.US, elapsed)}s"
     )
+    return WsBridgeResult(downBytes.get(), closeReason.get(), elapsed)
 }
 
 suspend fun bridgeTcpReencrypt(io: DuplexIo, remote: Socket, label: String, ctx: CryptoCtx) {

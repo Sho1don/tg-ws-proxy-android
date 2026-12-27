@@ -70,6 +70,7 @@ class TgWsProxyServer(
     fun start() {
         stopping = false
         resetTcpBackoff()
+        DirectRouteHealth.reset()
         CfWebSocket.reset()
         wsPool.reset()
         workerPool.reset()
@@ -597,7 +598,8 @@ class TgWsProxyServer(
             ws.close()
             return false
         }
-        bridgeWsReencrypt(io, ws, label, ctx, dc = dc, isMedia = isMedia, splitter = splitter)
+        val result = bridgeWsReencrypt(io, ws, label, ctx, dc = dc, isMedia = isMedia, splitter = splitter)
+        DirectRouteHealth.report(result)
         return true
     }
 
@@ -614,13 +616,14 @@ class TgWsProxyServer(
         protoTag: ByteArray?,
     ): Boolean {
         val allowed = proxyConfig.autoRoutes.toSet()
-        if ("ws" in allowed && wsPool.hasReady(dc, isMedia, isTestDc)) {
+        val cfAllowed = allowed.any { it == "worker" || it == "h2" || it == "cf" }
+        val skipWs = cfAllowed && !DirectRouteHealth.allow()
+        if ("ws" in allowed && !skipWs && wsPool.hasReady(dc, isMedia, isTestDc)) {
             if (tryWsPoolRoute(io, relayInit, label, dc, isTestDc, isMedia, ctx, splitter, waitMs = 0L)) {
                 return true
             }
             logI("[$label] DC$dc$mediaTag WS pool failed")
         }
-        val cfAllowed = allowed.any { it == "worker" || it == "h2" || it == "cf" }
         if (cfAllowed) {
             val established = CompletableDeferred<Unit>()
             val failed = CompletableDeferred<Unit>()
