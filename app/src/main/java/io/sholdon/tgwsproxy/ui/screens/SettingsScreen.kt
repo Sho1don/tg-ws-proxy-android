@@ -1,9 +1,12 @@
 package io.sholdon.tgwsproxy.ui.screens
 
+import android.app.ActivityManager
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -579,13 +582,18 @@ private fun BatteryOptimizationRow() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var ignoring by remember { mutableStateOf(isIgnoringBattery(context)) }
+    var backgroundAllowed by remember { mutableStateOf(isBackgroundActivityAllowed(context)) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) ignoring = isIgnoringBattery(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ignoring = isIgnoringBattery(context)
+                backgroundAllowed = isBackgroundActivityAllowed(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val allowed = ignoring && backgroundAllowed
     CardDivider()
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
@@ -610,10 +618,15 @@ private fun BatteryOptimizationRow() {
             )
         }
         TgButton(
-            text = if (ignoring) s.batteryGranted else s.batteryGrant,
-            onClick = { requestIgnoreBattery(context) },
+            text = when {
+                allowed -> s.batteryGranted
+                ignoring -> s.batteryConfigure
+                else -> s.batteryGrant
+            },
+            onClick = {
+                if (ignoring) openAppDetails(context) else requestIgnoreBattery(context)
+            },
             style = TgButtonStyle.Tonal,
-            enabled = !ignoring,
             modifier = Modifier.width(116.dp),
             height = 44.dp,
             fontSize = 13.sp,
@@ -671,9 +684,38 @@ private fun requestIgnoreBattery(context: Context) {
             )
         )
     } catch (_: Exception) {
-        try {
-            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        } catch (_: Exception) {
-        }
+        openAppDetails(context)
     }
+}
+
+private fun openAppDetails(context: Context) {
+    try {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}"),
+            )
+        )
+    } catch (_: Exception) {
+    }
+}
+
+private fun isBackgroundActivityAllowed(context: Context): Boolean {
+    try {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        if (Build.VERSION.SDK_INT >= 28 && am?.isBackgroundRestricted == true) return false
+    } catch (_: Exception) {
+    }
+    try {
+        val ops = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return true
+        for (op in listOf("android:run_any_in_background", "android:run_in_background")) {
+            try {
+                val mode = ops.checkOpNoThrow(op, Process.myUid(), context.packageName)
+                if (mode == AppOpsManager.MODE_IGNORED || mode == AppOpsManager.MODE_ERRORED) return false
+            } catch (_: Exception) {
+            }
+        }
+    } catch (_: Exception) {
+    }
+    return true
 }
