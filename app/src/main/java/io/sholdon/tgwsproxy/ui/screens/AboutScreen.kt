@@ -65,8 +65,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -323,9 +325,7 @@ private fun BrandBlock() {
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_brand),
-            contentDescription = null,
+        Box(
             modifier = Modifier
                 .size(68.dp)
                 .shadow(
@@ -333,8 +333,20 @@ private fun BrandBlock() {
                     shape = RoundedCornerShape(16.dp),
                     ambientColor = Color(0x22304080),
                     spotColor = Color(0x33304080),
-                ),
-        )
+                )
+                .clip(RoundedCornerShape(16.dp))
+                .background(cs.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_monochrome),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(cs.primary),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .scale(1.55f),
+            )
+        }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(

@@ -225,8 +225,8 @@ object UpdateManager {
 
     private fun fetchLatest(): ReleaseInfo {
         val conn = (URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 20_000
+            connectTimeout = 7_000
+            readTimeout = 10_000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "TgWsProxy")
         }
