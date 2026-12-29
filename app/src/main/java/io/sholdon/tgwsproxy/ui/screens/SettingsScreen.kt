@@ -71,8 +71,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.sholdon.tgwsproxy.core.BatteryVendor
+import io.sholdon.tgwsproxy.core.DeviceOem
 import io.sholdon.tgwsproxy.core.ProxyConfig
-import java.util.Locale
 import io.sholdon.tgwsproxy.core.SettingsDraft
 import io.sholdon.tgwsproxy.ui.LocalStrings
 import io.sholdon.tgwsproxy.ui.components.AppIconButton
@@ -535,8 +536,9 @@ private fun AdvancedCard(draft: SettingsDraft, onChange: (SettingsDraft) -> Unit
                 keyboardType = KeyboardType.Decimal,
             )
         }
-        if (isColorOs(context)) {
-            BatteryOptimizationRow()
+        val batteryVendor = DeviceOem.batteryVendor(context)
+        if (batteryVendor != null) {
+            BatteryOptimizationRow(batteryVendor)
         }
     }
 }
@@ -576,11 +578,12 @@ private fun RouteChip(
 }
 
 @Composable
-private fun BatteryOptimizationRow() {
+private fun BatteryOptimizationRow(vendor: BatteryVendor) {
     val s = LocalStrings.current
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val honor = vendor == BatteryVendor.HONOR || vendor == BatteryVendor.HUAWEI
     var ignoring by remember { mutableStateOf(isIgnoringBattery(context)) }
     var backgroundAllowed by remember { mutableStateOf(isBackgroundActivityAllowed(context)) }
     DisposableEffect(lifecycleOwner) {
@@ -593,7 +596,7 @@ private fun BatteryOptimizationRow() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val allowed = ignoring && backgroundAllowed
+    val allowed = !honor && ignoring && backgroundAllowed
     CardDivider()
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
@@ -611,7 +614,7 @@ private fun BatteryOptimizationRow() {
                 color = cs.onSurface,
             )
             Text(
-                text = s.batteryDesc,
+                text = if (honor) s.batteryDescHonor else s.batteryDesc,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = cs.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
@@ -624,45 +627,17 @@ private fun BatteryOptimizationRow() {
                 else -> s.batteryGrant
             },
             onClick = {
-                if (ignoring) openAppDetails(context) else requestIgnoreBattery(context)
+                when {
+                    !ignoring -> requestIgnoreBattery(context)
+                    honor -> openAppLaunchSettings(context, vendor)
+                    else -> openAppDetails(context)
+                }
             },
             style = TgButtonStyle.Tonal,
             modifier = Modifier.width(116.dp),
             height = 44.dp,
             fontSize = 13.sp,
         )
-    }
-}
-
-private val COLOR_OS_PROPS = listOf(
-    "ro.build.version.oplusrom",
-    "ro.build.version.oplusrom.display",
-    "ro.build.version.opporom",
-    "ro.build.version.realmeui",
-    "ro.oplus.version",
-    "ro.oplus.version.rom",
-)
-
-private fun isColorOs(context: Context): Boolean {
-    try {
-        val get = Class.forName("android.os.SystemProperties")
-            .getMethod("get", String::class.java)
-        for (key in COLOR_OS_PROPS) {
-            val value = get.invoke(null, key) as? String
-            if (!value.isNullOrBlank()) return true
-        }
-    } catch (_: Exception) {
-    }
-    val id = "${Build.DISPLAY} ${Build.VERSION.INCREMENTAL}".lowercase(Locale.ROOT)
-    if ("coloros" in id || "oxygenos" in id || "realmeui" in id) return true
-    val pm = context.packageManager
-    return listOf("com.oplus.safecenter", "com.coloros.safecenter").any { pkg ->
-        try {
-            pm.getPackageInfo(pkg, 0)
-            true
-        } catch (_: Exception) {
-            false
-        }
     }
 }
 
@@ -698,6 +673,32 @@ private fun openAppDetails(context: Context) {
         )
     } catch (_: Exception) {
     }
+}
+
+private fun openAppLaunchSettings(context: Context, vendor: BatteryVendor) {
+    val components = when (vendor) {
+        BatteryVendor.HONOR -> listOf(
+            "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        )
+        BatteryVendor.HUAWEI -> listOf(
+            "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+            "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        )
+        else -> emptyList()
+    }
+    for ((pkg, cls) in components) {
+        try {
+            context.startActivity(
+                Intent()
+                    .setClassName(pkg, cls)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            return
+        } catch (_: Exception) {
+        }
+    }
+    openAppDetails(context)
 }
 
 private fun isBackgroundActivityAllowed(context: Context): Boolean {

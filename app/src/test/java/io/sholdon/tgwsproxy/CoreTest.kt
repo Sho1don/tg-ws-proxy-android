@@ -1,8 +1,10 @@
 package io.sholdon.tgwsproxy
 
 import io.sholdon.tgwsproxy.core.AesCtr
+import io.sholdon.tgwsproxy.core.BatteryVendor
 import io.sholdon.tgwsproxy.core.CfDomains
 import io.sholdon.tgwsproxy.core.Constants
+import io.sholdon.tgwsproxy.core.DeviceOem
 import io.sholdon.tgwsproxy.core.FakeTls
 import io.sholdon.tgwsproxy.core.FakeTlsReplayCache
 import io.sholdon.tgwsproxy.core.MsgSplitter
@@ -28,6 +30,33 @@ class CoreTest {
         assertTrue(CfDomains.isValid("pclead.co.uk"))
         assertFalse(CfDomains.isValid("bad_domain"))
         assertFalse(CfDomains.isValid(".co.uk"))
+    }
+
+    @Test
+    fun batteryVendorDetection() {
+        assertEquals(
+            BatteryVendor.HONOR,
+            DeviceOem.resolveBatteryVendor("HONOR", "HONOR", emptyMap(), "", "", emptySet()),
+        )
+        assertEquals(
+            BatteryVendor.HUAWEI,
+            DeviceOem.resolveBatteryVendor("HUAWEI", "HUAWEI", emptyMap(), "", "", emptySet()),
+        )
+        assertEquals(
+            BatteryVendor.HONOR,
+            DeviceOem.resolveBatteryVendor("unknown", "unknown", emptyMap(), "", "", setOf("com.hihonor.systemmanager")),
+        )
+        assertEquals(
+            BatteryVendor.COLOR_OS,
+            DeviceOem.resolveBatteryVendor("realme", "realme", mapOf("ro.build.version.realmeui" to "6.0"), "", "", emptySet()),
+        )
+        assertEquals(
+            BatteryVendor.COLOR_OS,
+            DeviceOem.resolveBatteryVendor("OnePlus", "OnePlus", emptyMap(), "OxygenOS 17", "", emptySet()),
+        )
+        assertNull(
+            DeviceOem.resolveBatteryVendor("Google", "google", emptyMap(), "UP1A", "", emptySet()),
+        )
     }
 
     @Test
