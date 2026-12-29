@@ -536,7 +536,7 @@ private fun AdvancedCard(draft: SettingsDraft, onChange: (SettingsDraft) -> Unit
                 keyboardType = KeyboardType.Decimal,
             )
         }
-        val batteryVendor = DeviceOem.batteryVendor(context)
+        val batteryVendor = remember(context) { DeviceOem.batteryVendor(context) }
         if (batteryVendor != null) {
             BatteryOptimizationRow(batteryVendor)
         }

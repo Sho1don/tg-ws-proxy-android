@@ -170,8 +170,9 @@ internal object DirectRouteHealth {
     fun report(result: WsBridgeResult) {
         synchronized(lock) {
             val now = now()
-            val shortFailure = result.downBytes in 1..SHORT_BYTES &&
-                result.elapsed < SHORT_SECONDS
+            val shortFailure = result.downBytes <= SHORT_BYTES &&
+                result.elapsed < SHORT_SECONDS &&
+                (result.downBytes > 0 || result.closeReason.startsWith("upstream"))
             if (shortFailure) {
                 if (failures == 0 || now - windowStart > FAILURE_WINDOW_MS) {
                     failures = 0

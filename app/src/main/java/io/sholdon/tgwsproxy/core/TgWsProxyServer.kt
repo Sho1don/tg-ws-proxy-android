@@ -596,6 +596,7 @@ class TgWsProxyServer(
         } catch (e: Exception) {
             logW("[$label] DC$dc$mediaTag WS init failed: $e")
             ws.close()
+            DirectRouteHealth.report(WsBridgeResult(0L, "upstream: init", 0.0))
             return false
         }
         val result = bridgeWsReencrypt(io, ws, label, ctx, dc = dc, isMedia = isMedia, splitter = splitter)

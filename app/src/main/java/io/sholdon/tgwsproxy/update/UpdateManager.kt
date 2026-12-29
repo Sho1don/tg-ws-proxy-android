@@ -65,11 +65,10 @@ object UpdateManager {
         val now = System.currentTimeMillis()
         val last = prefs.getLong(KEY_LAST_CHECK, 0L)
         if (now - last in 0 until AUTO_CHECK_INTERVAL_MS) return
-        prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
-        check(auto = true)
+        check(context = context, auto = true)
     }
 
-    fun check(auto: Boolean = false) {
+    fun check(context: Context? = null, auto: Boolean = false) {
         val current = _state.value
         if (current is UpdateState.Checking || current is UpdateState.Downloading) return
         if (current is UpdateState.Ready && !auto) return
@@ -79,6 +78,8 @@ object UpdateManager {
         scope.launch {
             try {
                 val release = fetchLatest()
+                context?.applicationContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    ?.edit()?.putLong(KEY_LAST_CHECK, System.currentTimeMillis())?.apply()
                 if (compareVersions(release.version, BuildConfig.VERSION_NAME) > 0) {
                     _state.value = UpdateState.Available(
                         version = release.version,

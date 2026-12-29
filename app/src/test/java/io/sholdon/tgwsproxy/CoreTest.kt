@@ -5,12 +5,14 @@ import io.sholdon.tgwsproxy.core.BatteryVendor
 import io.sholdon.tgwsproxy.core.CfDomains
 import io.sholdon.tgwsproxy.core.Constants
 import io.sholdon.tgwsproxy.core.DeviceOem
+import io.sholdon.tgwsproxy.core.DirectRouteHealth
 import io.sholdon.tgwsproxy.core.FakeTls
 import io.sholdon.tgwsproxy.core.FakeTlsReplayCache
 import io.sholdon.tgwsproxy.core.MsgSplitter
 import io.sholdon.tgwsproxy.core.ProxyConfig
 import io.sholdon.tgwsproxy.core.SettingsDraft
 import io.sholdon.tgwsproxy.core.SettingsValidationException
+import io.sholdon.tgwsproxy.core.WsBridgeResult
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +59,18 @@ class CoreTest {
         assertNull(
             DeviceOem.resolveBatteryVendor("Google", "google", emptyMap(), "UP1A", "", emptySet()),
         )
+    }
+
+    @Test
+    fun directRouteHealthOpensOnShortUpstreamFailures() {
+        DirectRouteHealth.reset()
+        assertTrue(DirectRouteHealth.allow())
+        DirectRouteHealth.report(WsBridgeResult(0, "upstream: ws_close", 0.1))
+        assertTrue(DirectRouteHealth.allow())
+        DirectRouteHealth.report(WsBridgeResult(12, "upstream: ws_close", 0.1))
+        assertFalse(DirectRouteHealth.allow())
+        DirectRouteHealth.reset()
+        assertTrue(DirectRouteHealth.allow())
     }
 
     @Test

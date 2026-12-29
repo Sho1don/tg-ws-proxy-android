@@ -15,9 +15,8 @@ enum class RunState { STOPPED, STARTING, RUNNING, STOPPING, ERROR }
 data class ProxyRuntimeState(
     val runState: RunState = RunState.STOPPED,
     val config: ProxyConfig = ProxyConfig.default(),
-    val stats: StatsSnapshot = StatsSnapshot(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    val stats: StatsSnapshot = StatsSnapshot(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
     val downSpeed: Long = 0,
-    val upSpeed: Long = 0,
     val error: String? = null,
 ) {
     val isRunning: Boolean get() = runState == RunState.RUNNING || runState == RunState.STARTING
@@ -113,9 +112,9 @@ object ProxyController {
         )
     }
 
-    internal fun publishRuntime(stats: StatsSnapshot, downSpeed: Long, upSpeed: Long) {
+    internal fun publishRuntime(stats: StatsSnapshot, downSpeed: Long) {
         val cur = _state.value
-        _state.value = cur.copy(runState = RunState.RUNNING, stats = stats, downSpeed = downSpeed, upSpeed = upSpeed, error = null)
+        _state.value = cur.copy(runState = RunState.RUNNING, stats = stats, downSpeed = downSpeed, error = null)
     }
 
     fun linkFor(config: ProxyConfig): String {

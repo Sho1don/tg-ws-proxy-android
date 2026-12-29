@@ -231,15 +231,15 @@ fun App() {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     val pm = context.packageManager
-                    val handlers = pm.queryIntentActivities(base, 0)
-                    if (handlers.isEmpty()) throw IllegalStateException("Telegram not found")
+                    val packages = pm.queryIntentActivities(base, PackageManager.MATCH_DEFAULT_ONLY)
+                        .map { it.activityInfo.packageName }
+                        .distinct()
+                    if (packages.isEmpty()) throw IllegalStateException("Telegram not found")
                     val resolved = pm.resolveActivity(base, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
                     val defaultPackage = resolved?.takeUnless { isResolverActivity(it.name) }?.packageName
                     when {
                         defaultPackage != null -> context.startActivity(base.setPackage(defaultPackage))
-                        handlers.size == 1 -> context.startActivity(
-                            base.setPackage(handlers.first().activityInfo.packageName)
-                        )
+                        packages.size == 1 -> context.startActivity(base.setPackage(packages.first()))
                         else -> context.startActivity(
                             Intent.createChooser(base, strings.openTelegram)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

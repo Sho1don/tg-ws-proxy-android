@@ -306,7 +306,7 @@ private fun UpdateCard() {
                 else -> AppIconButton(
                     icon = Icons.Rounded.Refresh,
                     contentDescription = s.updateCheck,
-                    onClick = { UpdateManager.check() },
+                    onClick = { UpdateManager.check(context) },
                     visualSize = 38.dp,
                     iconSize = 20.dp,
                 )

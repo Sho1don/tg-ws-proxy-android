@@ -179,21 +179,17 @@ class ProxyService : Service() {
         tickerJob?.cancel()
         tickerJob = scope.launch {
             var prevDown = stats.bytesDown.get()
-            var prevUp = stats.bytesUp.get()
             var prevTime = System.nanoTime()
             while (isActive && running) {
                 delay(1000)
                 val now = System.nanoTime()
                 val dt = ((now - prevTime) / 1_000_000_000.0).coerceAtLeast(0.001)
                 val down = stats.bytesDown.get()
-                val up = stats.bytesUp.get()
                 val downSpeed = ((down - prevDown) / dt).toLong().coerceAtLeast(0)
-                val upSpeed = ((up - prevUp) / dt).toLong().coerceAtLeast(0)
                 prevDown = down
-                prevUp = up
                 prevTime = now
                 if (running) {
-                    ProxyController.publishRuntime(stats.snapshot(), downSpeed, upSpeed)
+                    ProxyController.publishRuntime(stats.snapshot(), downSpeed)
                 }
             }
         }
