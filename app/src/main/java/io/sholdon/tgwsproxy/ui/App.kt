@@ -227,10 +227,24 @@ fun App() {
             fun openTelegram() {
                 val link = ProxyController.linkFor(config)
                 try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
+                    val base = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    context.startActivity(intent)
+                    val pm = context.packageManager
+                    val handlers = pm.queryIntentActivities(base, 0)
+                    if (handlers.isEmpty()) throw IllegalStateException("Telegram not found")
+                    val resolved = pm.resolveActivity(base, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+                    val defaultPackage = resolved?.takeUnless { isResolverActivity(it.name) }?.packageName
+                    when {
+                        defaultPackage != null -> context.startActivity(base.setPackage(defaultPackage))
+                        handlers.size == 1 -> context.startActivity(
+                            base.setPackage(handlers.first().activityInfo.packageName)
+                        )
+                        else -> context.startActivity(
+                            Intent.createChooser(base, strings.openTelegram)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
                 } catch (_: Exception) {
                     copyToClipboard(context, "tg-ws-proxy", link)
                     showMessage(strings.openTelegramFailed)
@@ -586,6 +600,9 @@ private fun validationMessage(s: Strings, e: SettingsValidationException): Strin
     "bad_secret_hex" -> s.errSecretHex
     else -> s.errUnknown
 }
+
+private fun isResolverActivity(name: String): Boolean =
+    name.contains("Resolver", ignoreCase = true)
 
 private fun Context.findActivity(): Activity? {
     var ctx: Context? = this
